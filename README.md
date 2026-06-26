@@ -11,14 +11,15 @@ You can find licensing information in the [LICENSE](LICENSE) file within the roo
 Further details regarding the usage of NetCoreDbg can be found in the [CLI](docs/cli.md) manual.
 
 ## Installation
-NetCoreDbg is available in repositories of some Linux distributions and Windows package manager:
+NetCoreDbg is available in Snap Store, repositories of some Linux distributions and Windows package manager:
+- Snap Store (https://snapcraft.io/netcoredbg)
 - Arch Linux (https://aur.archlinux.org/packages/netcoredbg)
 - Gentoo Linux (https://packages.gentoo.org/packages/dev-dotnet/netcoredbg)
 - LiGurOS (https://gitlab.com/liguros/liguros-repo/-/tree/develop/dev-dotnet/netcoredbg?ref_type=heads)
 - NixOS (https://mynixos.com/nixpkgs/package/netcoredbg)
 - Scoop (Windows) (https://github.com/ScoopInstaller/Main/blob/master/bucket/netcoredbg.json)
 
-For other Linux distributions you can use binaries provided in github releases (https://github.com/Samsung/netcoredbg/releases) or build from source code.
+For other Linux distributions, MacOS and Windows you can use binaries provided in github releases (https://github.com/Samsung/netcoredbg/releases) or build from source code.
 
 ## Building from Source Code
 
