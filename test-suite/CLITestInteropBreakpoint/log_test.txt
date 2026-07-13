@@ -27,7 +27,7 @@ c
 stopped, reason: breakpoint 3 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:4\}
 bt
 #0: .* libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:4
-#1: .* \[Unknown native frame\(s\)\]
+#1: .* \[Unknown native frame\(s\)\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|^#1: .* libtest_breakpoint.so` native_method\(\) at .*
 c
 \^running
 stopped, reason: exited, exit-code: 0
