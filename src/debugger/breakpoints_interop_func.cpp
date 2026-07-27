@@ -413,7 +413,7 @@ void InteropFuncBreakpoints::LoadModule(pid_t pid, InteropLibraries *pInteropLib
                 bp.ToBreakpoint(breakpoint, true);
                 events.emplace_back(BreakpointChanged, breakpoint);
 
-                m_funcResolvedBreakpoints[resolvedAddr].push_back(std::move(bp));
+                m_funcResolvedBreakpoints[resolvedAddr].push_back(bp);
             }
         }
     }
