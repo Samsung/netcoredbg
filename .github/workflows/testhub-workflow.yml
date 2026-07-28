@@ -1,0 +1,88 @@
+#GitHub Actions workflow:
+
+name: Download artifacts to TestHub
+
+on:
+  #Triggered by Jenkins (CI repo) via GitHub API
+  repository_dispatch:
+    types: [testhub]
+  #Triggered manually from Actions UI
+  workflow_dispatch:
+
+env:
+  SUB_PROJECT: TeM
+
+jobs:
+  #Download artifacts from Cartman and upload to GitHub Actions
+  download:
+    name: Download & upload artifacts
+    runs-on: code-linux
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Download test results & coverage from Cartman
+        env:
+          BASE_URL: ${{ github.event.client_payload.artifact_base_url }}
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::error::artifact_base_url not provided in dispatch payload!"
+            exit 1
+          fi
+          echo "Downloading artifacts..."
+
+          #Recursively download test-results/ directory from server
+          mkdir -p test_results
+          wget -q -r -np -nH --cut-dirs=1 -R "index.html*" \
+            -P test_results "${BASE_URL}test-results/" || true
+
+          #Same for coverage (cov_html/)
+          mkdir -p coverage
+          wget -q -r -np -nH --cut-dirs=1 -R "index.html*" \
+            -P coverage "${BASE_URL}cov_html/" || true
+
+          echo "test_results contents"
+          find test_results -type f | head -20
+          echo "coverage contents"
+          find coverage -type f | head -20
+
+      - name: Upload test results artifact
+        uses: CODE-Actions/upload-artifacts@v2
+        with:
+          name: test_results
+          path: test_results/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload coverage artifact
+        uses: CODE-Actions/upload-artifacts@v2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 30
+
+  #Send artifacts to TestHub
+  testhub:
+    name: Send to TestHub
+    runs-on: code-linux
+    permissions:
+      contents: read
+      actions: read
+    if: always()
+    needs: download
+    steps:
+      - name: Send to TestHub
+        uses: CODE-Actions/testhub@v1
+        if: always()
+        with:
+          #mandatory
+          test-tool: gtest
+          test-artifact-name: test_results
+          #coverage
+          coverage-tool: gcov
+          coverage-artifact-name: coverage
+          #project metadata
+          sub-project: TeM
+          #CRB (optional)
+          crb-include-source-root: src
