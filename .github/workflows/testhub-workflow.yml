@@ -47,7 +47,7 @@ jobs:
           find coverage -type f | head -20
 
       - name: Upload test results artifact
-        uses: CODE-Actions/upload-artifacts@v2
+        uses: CODE-Actions/upload-artifact@v7
         with:
           name: test_results
           path: test_results/
@@ -55,7 +55,7 @@ jobs:
           retention-days: 30
 
       - name: Upload coverage artifact
-        uses: CODE-Actions/upload-artifacts@v2
+        uses: CODE-Actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage/
