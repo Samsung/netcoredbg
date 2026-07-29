@@ -175,18 +175,19 @@ HRESULT EvalHelpers::FindMethodInModule(const std::string &moduleName, const WCH
 
 static bool TypeHaveStaticMembers(ICorDebugType *pType)
 {
-    HRESULT Status;
-
     ToRelease<ICorDebugClass> pClass;
-    IfFailRet(pType->GetClass(&pClass));
     mdTypeDef typeDef;
-    IfFailRet(pClass->GetToken(&typeDef));
     ToRelease<ICorDebugModule> pModule;
-    IfFailRet(pClass->GetModule(&pModule));
     ToRelease<IUnknown> pMDUnknown;
-    IfFailRet(pModule->GetMetaDataInterface(IID_IMetaDataImport, &pMDUnknown));
     ToRelease<IMetaDataImport> pMD;
-    IfFailRet(pMDUnknown->QueryInterface(IID_IMetaDataImport, (LPVOID*) &pMD));
+    if (FAILED(pType->GetClass(&pClass)) ||
+        FAILED(pClass->GetToken(&typeDef)) ||
+        FAILED(pClass->GetModule(&pModule)) ||
+        FAILED(pModule->GetMetaDataInterface(IID_IMetaDataImport, &pMDUnknown)) ||
+        FAILED(pMDUnknown->QueryInterface(IID_IMetaDataImport, (LPVOID*) &pMD)))
+    {
+        return false;
+    }
 
     ULONG numFields = 0;
     HCORENUM hEnum = NULL;
