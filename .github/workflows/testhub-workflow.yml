@@ -16,10 +16,7 @@ jobs:
   #Download artifacts from Cartman and upload to GitHub Actions
   download:
     name: Download & upload artifacts
-    runs-on: code-linux
-    permissions:
-      contents: read
-      actions: read
+    runs-on: [ code-linux, code-large ]
     steps:
       - name: Download test results & coverage from Cartman
         env:
@@ -47,7 +44,7 @@ jobs:
           find coverage -type f | head -20
 
       - name: Upload test results artifact
-        uses: CODE-Actions/upload-artifact@v3.2.2-node20
+        uses: code-actions/upload-artifact@v3
         with:
           name: test_results
           path: test_results/
@@ -55,7 +52,7 @@ jobs:
           retention-days: 30
 
       - name: Upload coverage artifact
-        uses: CODE-Actions/upload-artifact@v3.2.2-node20
+        uses: code-actions/upload-artifact@v3
         with:
           name: coverage
           path: coverage/
@@ -65,15 +62,12 @@ jobs:
   #Send artifacts to TestHub
   testhub:
     name: Send to TestHub
-    runs-on: code-linux
-    permissions:
-      contents: read
-      actions: read
+    runs-on: [ code-linux, code-large ]
     if: always()
     needs: download
     steps:
       - name: Send to TestHub
-        uses: CODE-Actions/testhub@v1
+        uses: code-actions/testhub@v1
         if: always()
         with:
           #mandatory
@@ -84,5 +78,3 @@ jobs:
           coverage-artifact-name: coverage
           #project metadata
           sub-project: TeM
-          #CRB (optional)
-          crb-include-source-root: src
