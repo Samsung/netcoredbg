@@ -1030,8 +1030,33 @@ void InteropDebugger::ContinueAllThreadsWithEvents()
         {
         case thread_stat_e::stopped_breakpoint_event_in_progress:
             BrkStopAllThreads(allThreadsWereStopped);
-            m_sharedBreakpoints->InteropStepOverBrk(tid.first, tid.second.stop_event_data.addr,
-                                                    [&](pid_t step_pid, std::uintptr_t step_addr) {return SingleStepOnBrk(step_pid, step_addr);});
+            // In case the breakpoint was removed while we were stopped at it, InteropStepOverBrk() will do nothing
+            // (breakpoint is no longer in memory). We must still continue this thread.
+            if (!m_sharedBreakpoints->IsInteropBreakpoint(tid.second.stop_event_data.addr))
+            {
+                // On x86/amd64, PC is at brkAddr+1 after hitting int3. Since the breakpoint was removed
+                // and original opcode restored, we must set PC back to brkAddr so the original instruction
+                // executes. On arm/arm64/riscv64/loongarch64, PC is already at brkAddr (no adjustment needed).
+                if (NeedSetPrevBrkPC())
+                {
+                    user_regs_struct regs;
+                    iovec iov;
+                    iov.iov_base = &regs;
+                    iov.iov_len = sizeof(user_regs_struct);
+                    if (async_ptrace(PTRACE_GETREGSET, tid.first, (void*)NT_PRSTATUS, &iov) != -1)
+                    {
+                        SetPrevBrkPC(regs);
+                        async_ptrace(PTRACE_SETREGSET, tid.first, (void*)NT_PRSTATUS, &iov);
+                    }
+                }
+                tid.second.stat = thread_stat_e::stopped_on_event_need_continue;
+                m_changedThreads.emplace_back(tid.first);
+            }
+            else
+            {
+                m_sharedBreakpoints->InteropStepOverBrk(tid.first, tid.second.stop_event_data.addr,
+                                                        [&](pid_t step_pid, std::uintptr_t step_addr) {return SingleStepOnBrk(step_pid, step_addr);});
+            }
             break;
         case thread_stat_e::stopped_signal_event_in_progress:
             tid.second.stat = thread_stat_e::stopped_on_event_need_continue;
@@ -1453,6 +1478,12 @@ void InteropDebuggerHelpers::BrkFixAllThreads(std::uintptr_t checkAddr)
 {
     for (auto &entry : m_TIDs)
     {
+        // Skip threads that are in stopped_breakpoint_event_in_progress state - their PC will be
+        // properly handled by InteropStepOverBrk() during ContinueAllThreadsWithEvents().
+        // Resetting their PC here would cause corruption, since StepOverBrk() will also adjust PC.
+        if (entry.second.stat == thread_stat_e::stopped_breakpoint_event_in_progress)
+            continue;
+
         // get registers (we need PC)
         user_regs_struct regs;
         iovec iov;

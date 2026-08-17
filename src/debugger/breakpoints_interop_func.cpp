@@ -7,6 +7,7 @@
 #include "metadata/interop_libraries.h"
 #include "utils/logger.h"
 #include <algorithm>
+#include <iterator>
 #include <unordered_set>
 
 
@@ -44,8 +45,7 @@ int InteropFuncBreakpoints::AllBreakpointsActivate(pid_t pid, bool act, std::fun
     int err_code = 0;
     std::unordered_set<uint32_t> failedIDs;
 
-    assert((pid == 0 && m_funcResolvedBreakpoints.empty()) ||
-           (pid != 0 && !m_funcResolvedBreakpoints.empty()));
+    assert(pid == 0 ? m_funcResolvedBreakpoints.empty() : true);
 
     // resolved breakpoints
     for (auto &addr_bps : m_funcResolvedBreakpoints)
@@ -88,8 +88,7 @@ int InteropFuncBreakpoints::BreakpointActivate(pid_t pid, uint32_t id, bool act,
 {
     std::lock_guard<std::mutex> lock(m_breakpointsMutex);
 
-    assert((pid == 0 && m_funcResolvedBreakpoints.empty()) ||
-           (pid != 0 && !m_funcResolvedBreakpoints.empty()));
+    assert(pid == 0 ? m_funcResolvedBreakpoints.empty() : true);
 
     auto activateResolved = [&](std::uintptr_t resolved_brkAddr) -> int
     {
@@ -214,19 +213,23 @@ bool InteropFuncBreakpoints::SetFuncBreakpoints(pid_t pid, InteropLibraries *pIn
         return key;
     };
 
-    // Remove only breakpoints that are not in the new funcBreakpoints vector
-    std::unordered_set<std::string> funcBreakpointFuncs;
+    // Remove breakpoints that are not in the new funcBreakpoints vector.
+    // Count how many breakpoints are expected per function name, since multiple breakpoints
+    // for the same function share the same mapping key.
+    std::unordered_map<std::string, size_t> funcBreakpointCounts;
     for (const auto &fb : funcBreakpoints)
     {
-        funcBreakpointFuncs.insert(simpleFuncHash(fb.module, fb.func));
+        std::string key = simpleFuncHash(fb.module, fb.func);
+        funcBreakpointCounts[key]++;
     }
     for (auto it = m_funcBreakpointsMapping.begin(); it != m_funcBreakpointsMapping.end();)
     {
-        if (funcBreakpointFuncs.find(it->first) == funcBreakpointFuncs.end())
+        auto countIt = funcBreakpointCounts.find(it->first);
+        if (countIt == funcBreakpointCounts.end())
         {
+            // Function not in the new list at all, remove all breakpoints for it
             for (auto &oldBp : it->second)
             {
-                // This breakpoint is not in the new list, remove it
                 if (oldBp.m_resolved_brkAddr != 0 && pid != 0)
                 {
                     auto addr_it = m_funcResolvedBreakpoints.find(oldBp.m_resolved_brkAddr);
@@ -252,6 +255,34 @@ bool InteropFuncBreakpoints::SetFuncBreakpoints(pid_t pid, InteropLibraries *pIn
         }
         else
         {
+            // Function is in the new list, but we may have more breakpoints than needed.
+            // Remove excess breakpoints from the beginning of the vector, since breakpoints
+            // are added in order and deletions typically remove older (lower ID) breakpoints first.
+            size_t expectedCount = countIt->second;
+            while (it->second.size() > expectedCount)
+            {
+                auto &oldBp = it->second.front();
+                if (oldBp.m_resolved_brkAddr != 0 && pid != 0)
+                {
+                    auto addr_it = m_funcResolvedBreakpoints.find(oldBp.m_resolved_brkAddr);
+                    if (addr_it != m_funcResolvedBreakpoints.end())
+                    {
+                        for (auto rit = addr_it->second.begin(); rit != addr_it->second.end(); ++rit)
+                        {
+                            if (rit->m_id == oldBp.m_id)
+                            {
+                                if (rit->m_enabled)
+                                    m_sharedInteropBreakpoints->Remove(pid, oldBp.m_resolved_brkAddr, StopAllThreads, FixAllThreads);
+                                addr_it->second.erase(rit);
+                                break;
+                            }
+                        }
+                        if (addr_it->second.empty())
+                            m_funcResolvedBreakpoints.erase(addr_it);
+                    }
+                }
+                it->second.erase(it->second.begin());
+            }
             ++it;
         }
     }
@@ -262,6 +293,10 @@ bool InteropFuncBreakpoints::SetFuncBreakpoints(pid_t pid, InteropLibraries *pIn
     // Export function breakpoints
     // Note, VSCode and MI/GDB protocols requires, that "breakpoints" and "funcBreakpoints" must have same indexes for same breakpoints.
 
+    // Track which mapping entries have already been exported, so that each funcBreakpoints
+    // entry exports exactly one breakpoint (in order). This handles the case where multiple
+    // breakpoints share the same function name - each input entry maps to one output entry.
+    std::unordered_map<std::string, size_t> exportIndex;
     for (const auto &fb : funcBreakpoints)
     {
         std::string key = simpleFuncHash(fb.module, fb.func);
@@ -270,8 +305,12 @@ bool InteropFuncBreakpoints::SetFuncBreakpoints(pid_t pid, InteropLibraries *pIn
         auto bpm = m_funcBreakpointsMapping.find(key);
         if (bpm != m_funcBreakpointsMapping.end())
         {
-            for (auto &existingBp : bpm->second)
+            size_t idx = exportIndex[key]++;
+            if (idx < bpm->second.size())
             {
+                auto it = bpm->second.begin();
+                std::advance(it, idx);
+                auto &existingBp = *it;
                 Breakpoint breakpoint;
                 breakpoint.id = existingBp.m_id;
                 breakpoint.verified = existingBp.m_resolved_brkAddr != 0;
@@ -286,8 +325,9 @@ bool InteropFuncBreakpoints::SetFuncBreakpoints(pid_t pid, InteropLibraries *pIn
                         breakpoint.message = "Function not found in loaded modules; will resolve when module loads";
                 }
                 breakpoints.push_back(breakpoint);
+                continue;
             }
-            continue;
+            // No existing entry at this index, fall through to create new
         }
 
         // New breakpoint, add it

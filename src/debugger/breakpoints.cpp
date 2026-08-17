@@ -372,7 +372,7 @@ HRESULT Breakpoints::InteropBreakpointActivate(pid_t pid, uint32_t id, bool act,
     // NOTE interop code provide error as `errno` code, we must convert it into HRESULT
     int err1 = m_sharedInteropLineBreakpoints->BreakpointActivate(pid, id, act, StopAllThreads, FixAllThreads);
     int err2 = m_sharedInteropFuncBreakpoints->BreakpointActivate(pid, id, act, StopAllThreads, FixAllThreads);
-    return err1 == 0 && err2 == 0 ? S_OK : E_FAIL;
+    return err1 == 0 || err2 == 0 ? S_OK : E_FAIL;
 }
 
 HRESULT Breakpoints::InteropSetFuncBreakpoints(pid_t pid, InteropDebugging::InteropLibraries *pInteropLibraries,

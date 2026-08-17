@@ -1,11 +1,13 @@
 set just-my-code 1
 b Program.cs:15
  Breakpoint 1 at Program.cs:15 --pending, warning: No executable code of the debugger's target code type is associated with this line.
-b program.c:7
- Breakpoint 2 at program.c:7 --pending, warning: No executable code of the debugger's target code type is associated with this line.
+b program.c:11
+ Breakpoint 2 at program.c:11 --pending, warning: No executable code of the debugger's target code type is associated with this line.
 b test_native_function
  Breakpoint 3 at test_native_function\(\) --pending, warning: No executable code of the debugger's target code type is associated with this line.
  Breakpoint 4 at test_native_function\(\) --pending, warning: No executable code of the debugger's target code type is associated with this line.
+b program.c:16
+ Breakpoint 5 at program.c:16 --pending, warning: No executable code of the debugger's target code type is associated with this line.
 r
 \^running
 breakpoint modified,  Breakpoint 4 at test_native_function\(\) --pending, warning: No executable code of the debugger's target code type is associated with this line.
@@ -16,18 +18,30 @@ bt
 #1: .* libcoreclr.so` .*
 c
 \^running
-breakpoint modified,  Breakpoint 2 at .*CLITestInteropBreakpoint.*program\.c:9
+breakpoint modified,  Breakpoint 2 at .*CLITestInteropBreakpoint.*program\.c:13
+breakpoint modified,  Breakpoint 5 at .*CLITestInteropBreakpoint.*program\.c:16
 breakpoint modified,  Breakpoint 3 at test_native_function\(\)
-stopped, reason: breakpoint 2 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:9\}
+stopped, reason: breakpoint 2 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:13\}
 bt
-#0: .* libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:9
+#0: .* libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:13
 #1: .* \[CoreCLR Native Frame\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|#1: .* unnamed_symbol
+disable 2
+enable 2
+delete 2
+delete 5
 c
 \^running
-stopped, reason: breakpoint 3 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:4\}
+stopped, reason: breakpoint 3 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:8\}
 bt
-#0: .* libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:4
+#0: .* libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:8
 #1: .* \[Unknown native frame\(s\)\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|^#1: .* libtest_breakpoint.so` native_method\(\) at .*
+disable 3
+enable 3
+delete 3
+b test_native_function_ignore
+ Breakpoint 6 at test_native_function_ignore\(\)
+ Breakpoint 7 at test_native_function_ignore\(\) --pending, warning: No executable code of the debugger's target code type is associated with this line.
+delete 7
 c
 \^running
 stopped, reason: exited, exit-code: 0

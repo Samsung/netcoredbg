@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <unordered_map>
+#include <unordered_set>
 #include "protocol_utils.h"
 #include "interfaces/idebugger.h"
 #include "utils/torelease.h"
@@ -56,6 +57,12 @@ HRESULT BreakpointsHandle::SetLineBreakpoint(std::shared_ptr<IDebugger> &sharedD
     HRESULT Status;
 
     auto &breakpointsInSource = m_lineBreakpoints[filename];
+    // Collect existing breakpoint IDs so we can filter output to only newly-created breakpoints.
+    std::unordered_set<uint32_t> existingIds;
+    existingIds.reserve(breakpointsInSource.size());
+    for (const auto &it : breakpointsInSource)
+        existingIds.insert(it.first);
+
     std::vector<LineBreakpoint> lineBreakpoints;
     lineBreakpoints.reserve(breakpointsInSource.size() + 1); // size + new element
     for (auto it : breakpointsInSource)
@@ -67,6 +74,15 @@ HRESULT BreakpointsHandle::SetLineBreakpoint(std::shared_ptr<IDebugger> &sharedD
 
     // Note, SetLineBreakpoints() will return new breakpoint (the last one) in "breakpoints" for same data that were provided in "lineBreakpoints".
     breakpointsInSource.insert(std::make_pair(breakpoints.back().id, std::move(lineBreakpoints.back())));
+
+    // Filter output to only contain newly-created breakpoints (not previously existing ones).
+    std::vector<Breakpoint> newBreakpoints;
+    for (auto &bp : breakpoints)
+    {
+        if (existingIds.find(bp.id) == existingIds.end())
+            newBreakpoints.push_back(std::move(bp));
+    }
+    breakpoints = std::move(newBreakpoints);
     return S_OK;
 }
 
@@ -75,6 +91,12 @@ HRESULT BreakpointsHandle::SetFuncBreakpoint(std::shared_ptr<IDebugger> &sharedD
                                              const std::string &condition, std::vector<Breakpoint> &breakpoints)
 {
     HRESULT Status;
+
+    // Collect existing breakpoint IDs so we can filter output to only newly-created breakpoints.
+    std::unordered_set<uint32_t> existingIds;
+    existingIds.reserve(m_funcBreakpoints.size());
+    for (const auto &it : m_funcBreakpoints)
+        existingIds.insert(it.first);
 
     std::vector<FuncBreakpoint> funcBreakpoints;
     funcBreakpoints.reserve(m_funcBreakpoints.size() + 1); // size + new elements
@@ -86,16 +108,30 @@ HRESULT BreakpointsHandle::SetFuncBreakpoint(std::shared_ptr<IDebugger> &sharedD
     IfFailRet(sharedDebugger->SetFuncBreakpoints(funcBreakpoints, breakpoints));
 
     // Note, SetFuncBreakpoints() will return new breakpoints in "breakpoints" for same data that were provided in "funcBreakpoints".
+    // Only add breakpoints that match the new funcBreakpoint entry (last one) to m_funcBreakpoints.
     for (auto &breakpoint : breakpoints)
     {
         if (breakpoint.module == funcBreakpoints.back().module &&
             breakpoint.funcname == funcBreakpoints.back().func &&
             breakpoint.params == funcBreakpoints.back().params &&
-            breakpoint.condition == funcBreakpoints.back().condition)
+            breakpoint.condition == funcBreakpoints.back().condition &&
+            existingIds.find(breakpoint.id) == existingIds.end())
         {
             m_funcBreakpoints.insert(std::make_pair(breakpoint.id, funcBreakpoints.back()));
         }
     }
+
+    // Filter output to only contain newly-created breakpoints (not previously existing ones).
+    // Also filter out any breakpoints that are not in m_funcBreakpoints (e.g. stale interop breakpoints
+    // with IDs that were deleted from the protocol level but still exist in interop internal state).
+    std::vector<Breakpoint> newBreakpoints;
+    for (auto &bp : breakpoints)
+    {
+        if (existingIds.find(bp.id) == existingIds.end() &&
+            m_funcBreakpoints.find(bp.id) != m_funcBreakpoints.end())
+            newBreakpoints.push_back(std::move(bp));
+    }
+    breakpoints = std::move(newBreakpoints);
     return S_OK;
 }
 

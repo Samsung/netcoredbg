@@ -1,11 +1,21 @@
 set just-my-code 1
 b Program.cs:15
-b program.c:7
+b program.c:11
 b test_native_function
+b program.c:16
 r
 bt
 c
 bt
+disable 2
+enable 2
+delete 2
+delete 5
 c
 bt
+disable 3
+enable 3
+delete 3
+b test_native_function_ignore
+delete 7
 c

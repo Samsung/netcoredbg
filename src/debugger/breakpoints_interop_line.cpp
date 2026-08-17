@@ -54,8 +54,7 @@ int InteropLineBreakpoints::AllBreakpointsActivate(pid_t pid, bool act, std::fun
     int err_code = 0;
     std::unordered_set<uint32_t> failedIDs;
 
-    assert((pid == 0 && m_lineResolvedBreakpoints.empty()) ||
-           (pid != 0 && !m_lineResolvedBreakpoints.empty()));
+    assert(pid == 0 ? m_lineResolvedBreakpoints.empty() : true);
 
     // resolved breakpoints
     for (auto &addr_bps : m_lineResolvedBreakpoints)
@@ -98,8 +97,7 @@ int InteropLineBreakpoints::BreakpointActivate(pid_t pid, uint32_t id, bool act,
 {
     std::lock_guard<std::mutex> lock(m_breakpointsMutex);
 
-    assert((pid == 0 && m_lineResolvedBreakpoints.empty()) ||
-           (pid != 0 && !m_lineResolvedBreakpoints.empty()));
+    assert(pid == 0 ? m_lineResolvedBreakpoints.empty() : true);
 
     auto activateResolved = [&](std::uintptr_t resolved_brkAddr) -> int
     {
