@@ -362,6 +362,9 @@ if [[ $CODE_COVERAGE_REPORT == true ]]; then
     lcov --capture --derive-func-data --gcov-tool $PWD/llvm-gcov.sh --config-file build/lcov.cfg --directory build/src/CMakeFiles/netcoredbg.dir/ --output-file build/coverage.info
     lcov --remove build/coverage.info '*third_party/*' '/lib/*' '/lib64/*' '/usr/*' '*errormessage*' -o build/coverage.info
     genhtml -s -o cov_html build/coverage.info
+    # Convert LCOV coverage report to Cobertura XML format for CI/CD integration
+    # Requires the lcov_cobertura Python package: pip3 install lcov_cobertura
+    python3 -m lcov_cobertura build/coverage.info -o cov_html/coverage.xml
     zip -r cov_html.zip cov_html
     rm coverage.tar.gz
 fi

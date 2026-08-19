@@ -264,6 +264,9 @@ if [[ $code_coverage_report == true ]]; then
      lcov --remove test-suite/coverage.info $PWD/'.coreclr/*' $PWD/'build/*' '/usr/*' $PWD/'third_party/*' -o coverage.info
      genhtml  -o ./cov_html coverage.info
      zip -r coverage.zip cov_html/ coverage.info
+     # Convert LCOV coverage report to Cobertura XML format for CI/CD integration
+     # Requires the lcov_cobertura Python package: pip3 install lcov_cobertura
+     python3 -m lcov_cobertura coverage.info -o cov_html/coverage.xml
      cd -
 fi
 
