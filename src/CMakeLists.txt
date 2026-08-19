@@ -47,11 +47,11 @@ if (NOT WIN32)
             set(BIGENDIAN 1)
         endif()
 
-        configure_file(${CORECLR_MINIPAL_SRC_DIR}/minipalconfig.h.in ${CORECLR_MINIPAL_SRC_DIR}/minipalconfig.h)
+        configure_file(${CORECLR_MINIPAL_SRC_DIR}/minipalconfig.h.in ${CMAKE_CURRENT_BINARY_DIR}/minipalconfig.h)
 
         set(MINIPALGUID_SOURCES "${CORECLR_MINIPAL_SRC_DIR}/guid.c" "${CORECLR_MINIPAL_SRC_DIR}/random.c")
         add_library(minipalguid STATIC ${MINIPALGUID_SOURCES})
-        target_include_directories(minipalguid PRIVATE ${CORECLR_MINIPAL_SRC_DIR}/minipalconfig.h ${CORECLR_MINIPAL_SRC_DIR}/utils.h ${CORECLR_MINIPAL_SRC_DIR}/guid.h ${CORECLR_MINIPAL_SRC_DIR}/random.h)
+        target_include_directories(minipalguid PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${CORECLR_MINIPAL_SRC_DIR}/utils.h ${CORECLR_MINIPAL_SRC_DIR}/guid.h ${CORECLR_MINIPAL_SRC_DIR}/random.h)
     endif()
 endif()
 
@@ -81,6 +81,7 @@ include_directories(${PROJECT_SOURCE_DIR}/third_party)
 include_directories(${PROJECT_SOURCE_DIR}/third_party/linenoise-ng/include)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
+include_directories(${CMAKE_CURRENT_BINARY_DIR})
 include_directories(${PROJECT_BINARY_DIR}/generated)
 include_directories(${PROJECT_SOURCE_DIR}/src/windows ${PROJECT_SOURCE_DIR}/src/unix)
 
