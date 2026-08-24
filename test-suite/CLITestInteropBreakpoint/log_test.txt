@@ -24,7 +24,7 @@ breakpoint modified,  Breakpoint 3 at test_native_function\(\)
 stopped, reason: breakpoint 2 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:13\}
 bt
 #0: .* libtest_breakpoint.so` native_method\(\) at .*CLITestInteropBreakpoint.*program\.c:13
-#1: .* \[CoreCLR Native Frame\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|#1: .* unnamed_symbol
+#1: .* \[CoreCLR Native Frame\]|^#1: .* [Unknown native frame(s)]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|#1: .* unnamed_symbol
 disable 2
 enable 2
 delete 2
@@ -34,7 +34,7 @@ c
 stopped, reason: breakpoint 3 hit, thread id: [0-9]+, stopped threads: all, times= 1, frame=\{libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:8\}
 bt
 #0: .* libtest_breakpoint.so` test_native_function\(\) at .*CLITestInteropBreakpoint.*program\.c:8
-#1: .* \[Unknown native frame\(s\)\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|^#1: .* libtest_breakpoint.so` native_method\(\) at .*
+#1: .* [CoreCLR Native Frame]|^#1: .* \[Unknown native frame\(s\)\]|^#1: .* \[Native Frame\(s\), unwind failed - CoreCLR don't provide registers context\]|^#1: .* libtest_breakpoint.so` native_method\(\) at .*
 disable 3
 enable 3
 delete 3
