@@ -47,11 +47,9 @@ if (NOT EXISTS "${CORECLR_SRC_DIR}/pal")
     set(NATIVE_SRC_DIR "${CORECLR_DIR}/../native")
 endif()
 
-# for dotnet-runtime (> 8.x), minipal headers are in native/ subdirectory
+# for dotnet-runtime (> 8.x) on Tizen, minipal headers are in native/ subdirectory
 if (NOT DEFINED NATIVE_SRC_DIR)
-    if (EXISTS "${CORECLR_DIR}/native/minipal/guid.h")
-        set(NATIVE_SRC_DIR "${CORECLR_DIR}/native")
-    endif()
+    set(NATIVE_SRC_DIR "${CORECLR_DIR}/native")
 endif()
 
 if (WIN32)

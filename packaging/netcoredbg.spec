@@ -51,7 +51,6 @@ Requires: coreclr
 %define netcoredbg_test %{sdktoolsdir}/netcoredbg-tests
 %define install_prefix /usr
 %define sdk_install_prefix /home/owner/share/tmp/sdk_tools/netcoredbg
-%define netcoreapp_hotreload_min_ver 6.0.0
 
 %ifarch x86_64
 %define ARCH AMD64
@@ -113,11 +112,6 @@ current_netcoreapp_version=$(for i in `find %{_datarootdir}/%{netcoreapp} -maxde
 export NETCOREAPPDIR=$(if [ -d %{_datarootdir}/%{netcoreappalias} ]; then echo %{_datarootdir}/%{netcoreappalias}; else echo %{_datarootdir}/%{netcoreapp}/${current_netcoreapp_version}; fi)
 
 echo "Building with .NET $current_netcoreapp_version"
-is_hot_reload_supported=$(echo "$current_netcoreapp_version" %{netcoreapp_hotreload_min_ver} | awk '{print ($1 >= $2)}')
-
-if [ "${is_hot_reload_supported}" == "1" ]; then
-    STARTUP_HOOK=%{sdk_install_prefix}/ncdbhook.dll
-fi
 
 mkdir build
 cd build
@@ -130,7 +124,7 @@ cmake .. \
     -DCLR_CMAKE_LINUX_ID=tizen \
     -DDBGSHIM_DIR=$NETCOREAPPDIR \
     -DBUILD_MANAGED=OFF \
-    -DNCDB_DOTNET_STARTUP_HOOK=$STARTUP_HOOK \
+    -DNCDB_DOTNET_STARTUP_HOOK=%{sdk_install_prefix}/ncdbhook.dll \
     -DINTEROP_DEBUGGING=1 \
     -DBUILD_TESTING=%{build_testing} \
     -DCLR_CMAKE_ENABLE_CODE_COVERAGE=%{coverage}
@@ -140,9 +134,7 @@ make %{?jobs:-j%jobs} %{?verbose:VERBOSE=1}
 %define _dotnet_build_conf %{build_type}
 %dotnet_build -s ../packaging/pkgs ../src/managed
 # Build Debug only, code must be not optimized.
-if [ "${is_hot_reload_supported}" == "1" ]; then
-    NCDB_HOOK_TargetFramework=net6.0 dotnet build -c Debug ../src/ncdbhook
-fi
+NCDB_HOOK_TargetFramework=net6.0 dotnet build -c Debug ../src/ncdbhook
 
 # Native tests
 # CLITestInteropBreakpoint
