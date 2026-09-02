@@ -50,3 +50,11 @@ tags
 
 # netcoregdb's command history
 .netcoredbg_hist
+
+# code2spec / deep-wiki local tooling and caches
+# The generated docs under code2spec/ are tracked; these are not — they are
+# recreated by the installer and by each run.
+.code2spec-venv/
+.code2spec-tools/
+.deep-wiki-cache/
+.wiki.backup-*/
