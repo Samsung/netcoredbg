@@ -40,6 +40,10 @@ namespace
     const std::string TWO_CRLF("\r\n\r\n");
     const std::string CONTENT_LENGTH("Content-Length: ");
 
+    constexpr std::size_t MAX_CONTENT_LENGTH = 16 * 1024 * 1024;
+    constexpr std::size_t MAX_HEADER_LINE_LENGTH = 8 * 1024;
+    constexpr std::size_t MAX_HEADER_COUNT = 32;
+
     const std::string LOG_COMMAND("-> (C) ");
     const std::string LOG_RESPONSE("<- (R) ");
     const std::string LOG_EVENT("<- (E) ");
@@ -894,27 +898,50 @@ static HRESULT HandleCommandJSON(std::shared_ptr<IDebugger> &sharedDebugger, std
     return E_FAIL;
 }
 
-static std::string ReadData(std::istream& cin)
+static bool ReadHeaderLine(std::istream& cin, std::string &line)
 {
-    // parse header (only content len) until empty line
-    long content_len = -1;
+    line.clear();
     while (true)
     {
-        std::string line;
-        std::getline(cin, line);
-        if (!cin.good())
+        char c;
+        if (!cin.get(c))
         {
             if (cin.eof()) LOGI("EOF");
             else LOGE("input stream reading error");
-            return {};
+            return false;
         }
+
+        if (c == '\n')
+            return true;
+
+        if (line.size() == MAX_HEADER_LINE_LENGTH)
+        {
+            LOGE("protocol violation: header line too long");
+            return false;
+        }
+
+        line.push_back(c);
+    }
+}
+
+static std::string ReadData(std::istream& cin)
+{
+    // parse header (only content len) until empty line
+    std::size_t content_len = 0;
+    std::size_t header_count = 0;
+    bool has_content_length = false;
+    while (true)
+    {
+        std::string line;
+        if (!ReadHeaderLine(cin, line))
+            return {};
 
         if (!line.empty() && line.back() == '\r')
                 line.pop_back();
 
         if (line.empty())
         {
-            if (content_len < 0)
+            if (!has_content_length)
             {
                 LOGE("protocol error: no 'Content Length:' field!");
                 return {};
@@ -922,26 +949,55 @@ static std::string ReadData(std::istream& cin)
             break;         // header and content delimiter
         }
 
+        if (++header_count > MAX_HEADER_COUNT)
+        {
+            LOGE("protocol violation: too many header lines");
+            return {};
+        }
+
         LOGD("header: '%s'", line.c_str());
 
         if (line.size() > CONTENT_LENGTH.size()
             && std::equal(CONTENT_LENGTH.begin(), CONTENT_LENGTH.end(), line.begin()))
         {
-            if (content_len >= 0)
+            if (has_content_length)
                 LOGW("protocol violation: duplicate '%s'", line.c_str());
 
-            char *p;
-            errno = 0;
-            content_len = strtoul(&line[CONTENT_LENGTH.size()], &p, 10);
-            if (errno == ERANGE || !(*p == 0 || isspace(*p)))
+            const char *value_begin = line.c_str() + CONTENT_LENGTH.size();
+            if (*value_begin < '0' || *value_begin > '9')
             {
                 LOGE("protocol violation: '%s'", line.c_str());
                 return {};
             }
+
+            char *value_end;
+            errno = 0;
+            const unsigned long value = strtoul(value_begin, &value_end, 10);
+            while (*value_end == ' ' || *value_end == '\t')
+                ++value_end;
+
+            if (errno == ERANGE || *value_end != '\0' || value > MAX_CONTENT_LENGTH)
+            {
+                LOGE("protocol violation: invalid or excessive '%s'", line.c_str());
+                return {};
+            }
+
+            content_len = static_cast<std::size_t>(value);
+            has_content_length = true;
         }
     }
 
-    std::string result(content_len, 0);
+    std::string result;
+    try
+    {
+        result.resize(content_len);
+    }
+    catch (const std::exception &ex)
+    {
+        LOGE("input frame allocation error: %s", ex.what());
+        return {};
+    }
+
     if (!cin.read(&result[0], content_len))
     {
         if (cin.eof()) LOGE("Unexpected EOF!");
