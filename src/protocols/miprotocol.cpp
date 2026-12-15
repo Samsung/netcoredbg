@@ -1078,6 +1078,30 @@ static bool ParseLine(const std::string &str, std::string &token, std::string &c
     return true;
 }
 
+static constexpr std::size_t MAX_COMMAND_LENGTH = 16 * 1024 * 1024;
+
+static bool ReadLine(std::istream &stream, std::string &line)
+{
+    line.clear();
+    while (true)
+    {
+        char c;
+        if (!stream.get(c))
+            return stream.eof() && !line.empty();
+
+        if (c == '\n')
+            return true;
+
+        if (line.size() == MAX_COMMAND_LENGTH)
+        {
+            LOGE("protocol violation: command line too long");
+            return false;
+        }
+
+        line.push_back(c);
+    }
+}
+
 void MIProtocol::CommandLoop()
 {
     std::string token;
@@ -1089,8 +1113,7 @@ void MIProtocol::CommandLoop()
         token.clear();
         std::string input;
 
-        std::getline(cin, input);
-        if (input.empty() && cin.eof())
+        if (!ReadLine(cin, input))
             break;
 
         std::vector<std::string> args;

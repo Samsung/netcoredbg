@@ -366,6 +366,30 @@ private:
     std::unique_ptr<char, decltype(&deleter)> cmdline;
 };
 
+static constexpr std::size_t MAX_COMMAND_LENGTH = 16 * 1024 * 1024;
+
+static bool ReadLine(std::istream &stream, std::string &line)
+{
+    line.clear();
+    while (true)
+    {
+        char c;
+        if (!stream.get(c))
+            return stream.eof() && !line.empty();
+
+        if (c == '\n')
+            return true;
+
+        if (line.size() == MAX_COMMAND_LENGTH)
+        {
+            LOGE("protocol violation: command line too long");
+            return false;
+        }
+
+        line.push_back(c);
+    }
+}
+
 // This class reads lines from arbitrary input stream (file, pipe, etc...)
 class FileLineReader : public CLIProtocol::LineReader
 {
@@ -380,9 +404,8 @@ public:
     {
         if (stream->eof())
             return {string_view{}, Eof};
-        std::getline(*stream, line);
-        if(stream->fail())
-            return{string_view{}, Error};
+        if (!ReadLine(*stream, line))
+            return {string_view{}, stream->eof() ? Eof : Error};
         return {line, Success};
     }
 
